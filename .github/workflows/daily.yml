@@ -1,0 +1,72 @@
+name: daily
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # GitHub delays or drops jobs at the start of an hour
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Accept many closed accounts or a new table (README, "When a run fails")
+        type: boolean
+
+permissions:
+  contents: read
+  id-token: write # a short-lived AWS login instead of a stored key
+
+# Each run merges into the files of the one before, so two must never overlap.
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Holds the secrets, and only accepts jobs from `main`.
+    environment: production
+    env:
+      AWS_REGION: us-east-2
+      QUIESCENT_RAW: s3://${{ secrets.QUIESCENT_BUCKET }}/raw
+      QUIESCENT_METRICS: s3://${{ secrets.QUIESCENT_BUCKET }}/metrics/metrics.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: quiescent-app/quiescent-dbt
+          path: dbt
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Extract from Neon
+        env:
+          PGHOST: ${{ secrets.PGHOST }}
+          PGPASSWORD: ${{ secrets.PGPASSWORD }}
+          PGDATABASE: neondb
+          PGUSER: quiescent_reader
+          PGSSLMODE: require
+          PGCHANNELBINDING: require
+        run: uv run --frozen python -m pipelines ${{ inputs.force && '--force' || '' }}
+
+      # --quiet: this log is public, so it holds errors and nothing else.
+      - name: Build and publish the totals
+        working-directory: dbt
+        env:
+          DBT_PROFILES_DIR: .
+        run: mkdir -p database && uv run --frozen dbt --quiet build --target prod
+
+      - name: Tell Slack
+        if: failure() || cancelled()
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ secrets.SLACK_CHANNEL_ID }}
+        run: |
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          text="*Quiescent daily data job did not finish*"$'\n'"$url"
+          jq -n --arg c "$SLACK_CHANNEL_ID" --arg t "$text" '{channel: $c, text: $t}' |
+            curl -sS https://slack.com/api/chat.postMessage \
+              -H "Authorization: Bearer $SLACK_BOT_TOKEN" \
+              -H "Content-Type: application/json; charset=utf-8" -d @- |
+            jq -e .ok
