@@ -1,0 +1,12 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+data/
+.DS_Store
+
+# Terraform keeps its state on the machine that applied it, like the app repo.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
