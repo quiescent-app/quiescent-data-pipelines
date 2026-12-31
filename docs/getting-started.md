@@ -19,18 +19,20 @@ tried that yet, so tell us how it goes.
 
 ## Run it
 
-The tests build their database from the app's own migrations, so check out the app next to this repo.
+The tests build their database from the app's own migrations, so check out the app next to this repo. Skip the `git switch` line once
+[pull request 1](https://github.com/quiescent-app/quiescent-data-pipelines/pull/1) is merged.
 
 ```bash
 git clone https://github.com/quiescent-app/quiescent.git
 git clone https://github.com/quiescent-app/quiescent-data-pipelines.git
 cd quiescent-data-pipelines
+git switch feat/mark/extract-from-neon
 make setup
 make test
 ```
 
-- **`No rule to make target`**: the code is not on `main` yet. Run
-  `git switch feat/mark/extract-from-neon` and try again.
+- **`No rule to make target`**: you are on `main`, which has no code until
+  pull request 1 is merged. Run the `git switch` line above.
 - **`Cannot connect to the Docker daemon`**: start Docker.
 
 ## Four words you will meet
@@ -86,4 +88,5 @@ README describes what you really had to do.
 Pick an [open issue](https://github.com/quiescent-app/quiescent-data-pipelines/issues) and read
 [how we work](https://github.com/quiescent-app/.github/blob/main/CONTRIBUTING.md). To copy something new,
 follow [Add a table or a column](../README.md#add-a-table-or-a-column). Run `make lint` and `make test` before
-you open a pull request.
+you open a pull request. Until pull request 1 is merged, branch from `feat/mark/extract-from-neon` and choose
+it as the base of your pull request.
