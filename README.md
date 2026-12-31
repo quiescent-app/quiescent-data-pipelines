@@ -7,6 +7,9 @@ Copies usage data from Quiescent's production database (Neon Postgres) to a priv
 Article text, highlights, notes, names and emails are never copied.
 [Why](docs/adr/0001-readers-text-never-leaves-production.md).
 
+**New here?** Start with [getting started](docs/getting-started.md), or see
+[how the three data repos fit together](https://github.com/quiescent-app/quiescent-dbt/blob/main/docs/how-the-repos-fit-together.md).
+
 ## Run it locally
 
 1. `make setup`
@@ -51,7 +54,9 @@ later. So delete the account within two weeks of the email, and do not leave a b
 
 ## Production setup
 
-Once per environment, in this order.
+Once per environment, in this order. The nightly schedule starts as soon as `daily.yml` is on `main`, so do
+steps 1 to 3 before that first merge. Otherwise the job fails every night, and so does its Slack alert.
+[Who can do which step](docs/getting-started.md#first-team-project-production-setup).
 
 1. **Database.** As the database owner, run `sql/analytics_schema.sql`, then the two statements in its
    header: one sets the login's password, one lists the team's accounts.
