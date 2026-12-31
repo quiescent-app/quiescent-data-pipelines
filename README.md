@@ -1,6 +1,6 @@
 # quiescent-data-pipelines
 
-Copies usage data from Quiescent's production database (Neon Postgres) to a private S3 bucket once a day.
+Copies usage data from Quiescent's production database (Neon Postgres) to a private S3 bucket.
 [quiescent-dbt](https://github.com/quiescent-app/quiescent-dbt) turns it into weekly totals, and
 [quiescent-dashboard](https://github.com/quiescent-app/quiescent-dashboard) shows them.
 
@@ -54,6 +54,7 @@ Two things to know:
 The privacy page promises that everything is gone within 30 days of their email. The first run after their
 account is deleted in Neon drops their rows, and S3 removes the old versions of the files about two weeks
 later. So delete the account within two weeks of the email, and do not leave a broken job longer than that.
+Until the nightly schedule is on, start that run by hand on the day you delete the account.
 
 ## Production setup
 
@@ -96,7 +97,14 @@ Once per environment, in this order.
      schedule:
        - cron: "17 2 * * *" # GitHub delays or drops jobs at the start of an hour
      workflow_dispatch:
+       inputs:
+         force:
+           description: Accept many closed accounts or a new table (README, "When a run fails")
+           type: boolean
    ```
+
+   In the same pull request, delete the comment above `on:` and the two sentences under
+   [Daily job](#daily-job) that say it starts by hand.
 
 ## Add a table or a column
 
