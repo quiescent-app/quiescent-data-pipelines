@@ -19,21 +19,18 @@ tried that yet, so tell us how it goes.
 
 ## Run it
 
-The tests build their database from the app's own migrations, so check out the app next to this repo. Skip the `git switch` line once
-[pull request 1](https://github.com/quiescent-app/quiescent-data-pipelines/pull/1) is merged.
+Start in the folder that holds your Quiescent repos. The tests build their database from the app's own
+migrations, so the app must sit next to this repo. Skip the first line if it already does.
 
 ```bash
 git clone https://github.com/quiescent-app/quiescent.git
 git clone https://github.com/quiescent-app/quiescent-data-pipelines.git
 cd quiescent-data-pipelines
-git switch feat/mark/extract-from-neon
 make setup
 make test
 ```
 
-- **`No rule to make target`**: you are on `main`, which has no code until
-  pull request 1 is merged. Run the `git switch` line above.
-- **`Cannot connect to the Docker daemon`**: start Docker.
+If you see `Cannot connect to the Docker daemon`, start Docker.
 
 ## Four words you will meet
 
@@ -51,7 +48,7 @@ make test
    It calls the steps in order.
 4. [`test_extract.py`](../tests/test_extract.py): read the test names first. They list what the extract
    promises.
-5. [`daily.yml`](../.github/workflows/daily.yml): how it runs every night.
+5. [`daily.yml`](../.github/workflows/daily.yml): how the extract and quiescent-dbt run in production.
 
 ## First task: break a promise and see what notices
 
@@ -77,8 +74,7 @@ Some steps need access that only a few people have. Prepare those, then do them 
 | 2. AWS | An admin of Quiescent's AWS account | Read `infra/main.tf` and write down what it creates and who may read what |
 | 3. GitHub | An admin of the two repos | Check the environment and branch rules together. Prepare the list of secret names, never the values |
 | 4. First run | Anyone who may run workflows here. The user count needs the Neon owner | Check that the public log shows no counts, open the dashboard, and write down what was unclear |
-
-Steps 1 to 3 come before the code is merged to `main`, because the merge starts the nightly job.
+| 5. Nightly schedule | Anyone, with a pull request | Write it, and check the next morning that the job ran |
 
 You are done when the job has passed two nights in a row, the dashboard's total users match Neon, and the
 README describes what you really had to do.
@@ -88,5 +84,4 @@ README describes what you really had to do.
 Pick an [open issue](https://github.com/quiescent-app/quiescent-data-pipelines/issues) and read
 [how we work](https://github.com/quiescent-app/.github/blob/main/CONTRIBUTING.md). To copy something new,
 follow [Add a table or a column](../README.md#add-a-table-or-a-column). Run `make lint` and `make test` before
-you open a pull request. Until pull request 1 is merged, branch from `feat/mark/extract-from-neon` and choose
-it as the base of your pull request.
+you open a pull request.
