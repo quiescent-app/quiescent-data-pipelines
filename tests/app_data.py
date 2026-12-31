@@ -1,6 +1,46 @@
-"""Rows as the app writes them. SECRET marks every value that must stay in Neon."""
+"""The app's database, and rows as the app writes them.
+
+SECRET marks every value that must stay in Neon.
+"""
+
+import json
+import os
+from pathlib import Path
+
+import psycopg
+
+ROOT = Path(__file__).parent.parent
+APP = Path(os.environ.get("QUIESCENT_APP_DIR", ROOT.parent / "quiescent"))
+MIGRATIONS = APP / "apps/web/api/drizzle"
+
+SERVER = {"host": "localhost", "port": os.environ.get("TEST_PGPORT", "5432")}
+OWNER = {**SERVER, "user": "postgres", "password": "postgres"}
+READER_PASSWORD = "reader-password-for-tests"
 
 SECRET = "SECRET"
+
+
+def pipeline_login(database):
+    return {
+        "PGHOST": SERVER["host"],
+        "PGPORT": SERVER["port"],
+        "PGDATABASE": database,
+        "PGUSER": "quiescent_reader",
+        "PGPASSWORD": READER_PASSWORD,
+    }
+
+
+def create_app_database(name):
+    """The app's tables, our analytics schema, and a password for the pipeline."""
+    with psycopg.connect(**OWNER, dbname="postgres", autocommit=True) as server:
+        server.execute(f"drop database if exists {name}")
+        server.execute(f"create database {name}")
+    with psycopg.connect(**OWNER, dbname=name, autocommit=True) as db:
+        journal = json.loads((MIGRATIONS / "meta/_journal.json").read_text())
+        for entry in journal["entries"]:
+            db.execute((MIGRATIONS / f"{entry['tag']}.sql").read_text())
+        db.execute((ROOT / "sql/analytics_schema.sql").read_text())
+        db.execute(f"alter role quiescent_reader password '{READER_PASSWORD}'")
 
 
 def add_user(db, name="ann", created="2026-12-01"):

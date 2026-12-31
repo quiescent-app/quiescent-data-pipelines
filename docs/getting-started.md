@@ -30,7 +30,29 @@ make setup
 make test
 ```
 
-If you see `Cannot connect to the Docker daemon`, start Docker.
+If you see `Cannot connect to the Docker daemon`, start Docker. If you see `The container name
+"/quiescent-pipelines-test" is already in use`, run `docker stop quiescent-pipelines-test` and try again.
+
+## Follow the data to the dashboard
+
+Made-up readers can travel the whole way on your laptop, without a password. You need the other two data repos
+next to this one. Skip the first two lines if they already are.
+
+```bash
+git clone https://github.com/quiescent-app/quiescent-dbt.git ../quiescent-dbt
+git clone https://github.com/quiescent-app/quiescent-dashboard.git ../quiescent-dashboard
+make demo &&
+make -C ../quiescent-dbt build QUIESCENT_RAW=data/sample &&
+QUIESCENT_METRICS=../quiescent-dbt/data/metrics.json make -C ../quiescent-dashboard dashboard
+```
+
+1. `make demo` fills a throwaway copy of the app's tables with about 500 made-up readers. Then it runs the real
+   extract three times, as on three days. On day 3 the app has fewer articles than the day before. The count of
+   `reader_resources` stays the same, because the files keep what readers delete.
+2. `build` turns those files into weekly totals.
+3. `dashboard` opens the page. It says "Sample data, not real figures". Press Ctrl+C in the terminal to stop it.
+
+Change something in one of the repos, and run the last three lines again to see where it shows.
 
 ## Four words you will meet
 

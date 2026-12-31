@@ -2,8 +2,7 @@
 
 import psycopg
 import pytest
-from app_data import SECRET, add_annotation, add_article, add_user
-from conftest import ROOT
+from app_data import ROOT, SECRET, add_annotation, add_article, add_user
 
 from pipelines.__main__ import TABLES
 

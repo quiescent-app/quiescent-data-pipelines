@@ -1,34 +1,22 @@
 """A throwaway Postgres holding the app's real migrations and our analytics schema."""
 
-import json
-import os
 import uuid
-from pathlib import Path
 
 import psycopg
 import pytest
-
-ROOT = Path(__file__).parent.parent
-APP = Path(os.environ.get("QUIESCENT_APP_DIR", ROOT.parent / "quiescent"))
-MIGRATIONS = APP / "apps/web/api/drizzle"
-
-SERVER = {"host": "localhost", "port": os.environ.get("TEST_PGPORT", "5432")}
-OWNER = {**SERVER, "user": "postgres", "password": "postgres"}
-READER_PASSWORD = "reader-password-for-tests"
+from app_data import (
+    OWNER,
+    READER_PASSWORD,
+    SERVER,
+    create_app_database,
+    pipeline_login,
+)
 
 
 @pytest.fixture(scope="session")
 def template():
     """Migrate one database; each test then clones it."""
-    with psycopg.connect(**OWNER, dbname="postgres", autocommit=True) as server:
-        server.execute("drop database if exists app_template")
-        server.execute("create database app_template")
-    with psycopg.connect(**OWNER, dbname="app_template", autocommit=True) as db:
-        journal = json.loads((MIGRATIONS / "meta/_journal.json").read_text())
-        for entry in journal["entries"]:
-            db.execute((MIGRATIONS / f"{entry['tag']}.sql").read_text())
-        db.execute((ROOT / "sql/analytics_schema.sql").read_text())
-        db.execute(f"alter role quiescent_reader password '{READER_PASSWORD}'")
+    create_app_database("app_template")
 
 
 @pytest.fixture
@@ -37,15 +25,9 @@ def owner(template, monkeypatch, tmp_path):
     name = f"test_{uuid.uuid4().hex}"
     with psycopg.connect(**OWNER, dbname="postgres", autocommit=True) as server:
         server.execute(f"create database {name} template app_template")
-        for key, value in {
-            "PGHOST": SERVER["host"],
-            "PGPORT": SERVER["port"],
-            "PGDATABASE": name,
-            "PGUSER": "quiescent_reader",
-            "PGPASSWORD": READER_PASSWORD,
-            "QUIESCENT_RAW": str(tmp_path / "raw"),
-        }.items():
+        for key, value in pipeline_login(name).items():
             monkeypatch.setenv(key, value)
+        monkeypatch.setenv("QUIESCENT_RAW", str(tmp_path / "raw"))
         monkeypatch.delenv("CI", raising=False)
         with psycopg.connect(**OWNER, dbname=name, autocommit=True) as db:
             yield db
