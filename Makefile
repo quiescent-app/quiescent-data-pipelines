@@ -28,6 +28,7 @@ define with_postgres
 	@docker run -d --rm --name quiescent-pipelines-test -p 127.0.0.1::5432 \
 		-e POSTGRES_PASSWORD=postgres postgres:17-alpine >/dev/null
 	@trap 'docker stop quiescent-pipelines-test >/dev/null' EXIT; \
+		trap 'exit 130' INT TERM HUP; \
 		until docker exec quiescent-pipelines-test pg_isready -q -h localhost; do sleep 0.2; done; \
 		TEST_PGPORT=$$(docker port quiescent-pipelines-test 5432 | cut -d: -f2) \
 		uv run --group test $(1)

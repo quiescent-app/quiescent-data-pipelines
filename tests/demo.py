@@ -9,13 +9,13 @@ import subprocess
 import sys
 
 import duckdb
-from app_data import OWNER, READER_PASSWORD, ROOT, SERVER, create_app_database
+from app_data import OWNER, ROOT, create_app_database, pipeline_login
 
 SAMPLE = ROOT.parent / "quiescent-dbt/data/sample"
 
-# What happens in the app before each nightly run. One run is not enough: the files
-# also remember what the app forgets, and only a second run can show that.
-NIGHTS = {
+# What happens in the app before each daily run. One run is not enough: the files
+# also remember what the app forgets, and only a later run can show that.
+DAYS = {
     # What the extract never copies gets a filler: addresses, names, titles, text.
     "readers save, open and annotate articles": """
         insert into app.users (id, email, display_name, password, created_at)
@@ -56,12 +56,12 @@ NIGHTS = {
           0, highlight_length, created_at
         from reader_annotations;
         """,
-    "some go on with an open article on a later day": """
+    "some go on with an article they had opened before": """
         update app.reader_sessions as visit set progress = later.progress
         from reader_sessions as later
         where later.id = visit.id and len(later.active_days) > 1;
         """,
-    "some delete an article, but the files keep it": """
+    "some delete an article, and the files keep it": """
         delete from app.reader_resources
         where id in (select id from reader_resources where deleted_on is not null);
         """,
@@ -69,45 +69,32 @@ NIGHTS = {
 
 
 def extract() -> None:
-    """The nightly job's own command and login. It never sees a .env file."""
-    login = {
-        "PGHOST": SERVER["host"],
-        "PGPORT": SERVER["port"],
-        "PGDATABASE": "app_demo",
-        "PGUSER": "quiescent_reader",
-        "PGPASSWORD": READER_PASSWORD,
-        "QUIESCENT_RAW": str(SAMPLE),
-    }
-    subprocess.run(
-        [sys.executable, "-m", "pipelines"],
-        cwd=ROOT,
-        env={**os.environ, **login},
-        check=True,
-    )
+    """The daily job's own command and login. No .env file, and no PG* variable of
+    yours, can send it to another database."""
+    env = {key: value for key, value in os.environ.items() if key[:2] != "PG"}
+    env |= pipeline_login("app_demo") | {"QUIESCENT_RAW": str(SAMPLE)}
+    subprocess.run([sys.executable, "-m", "pipelines"], cwd=ROOT, env=env, check=True)
 
 
 def main() -> None:
     con = duckdb.connect()
     for file in SAMPLE.glob("*.parquet"):
         con.execute(f"create table {file.stem} as from '{file}'")
-        file.unlink()  # or the extract takes it for the file of the night before
+        file.unlink()  # or the extract takes it for the file of the run before
 
     create_app_database("app_demo")
     owner = " ".join(f"{key}={value}" for key, value in OWNER.items())
     con.execute(f"attach '{owner} dbname=app_demo' as app (type postgres)")
-    for number, (story, changes) in enumerate(NIGHTS.items(), start=1):
-        print(f"\nNight {number}: {story}", flush=True)
+    for number, (story, changes) in enumerate(DAYS.items(), start=1):
         con.execute(changes)
+        (articles,) = con.execute(
+            "select count(*) from app.reader_resources"
+        ).fetchone()
+        print(f"\nDay {number}: {story}")
+        print(f"The app has {articles:,} articles. The extract:", flush=True)
         extract()
 
-    print("""
-The real extract has written the made-up readers to ../quiescent-dbt/data/sample.
-Follow them to the dashboard:
-
-  cd ../quiescent-dbt
-  make build QUIESCENT_RAW=data/sample
-  cd ../quiescent-dashboard
-  QUIESCENT_METRICS=../quiescent-dbt/data/metrics.json make dashboard""")
+    print(f"\nThe files are in {SAMPLE}. What next: docs/getting-started.md")
 
 
 if __name__ == "__main__":

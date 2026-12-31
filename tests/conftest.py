@@ -4,7 +4,13 @@ import uuid
 
 import psycopg
 import pytest
-from app_data import OWNER, READER_PASSWORD, SERVER, create_app_database
+from app_data import (
+    OWNER,
+    READER_PASSWORD,
+    SERVER,
+    create_app_database,
+    pipeline_login,
+)
 
 
 @pytest.fixture(scope="session")
@@ -19,15 +25,9 @@ def owner(template, monkeypatch, tmp_path):
     name = f"test_{uuid.uuid4().hex}"
     with psycopg.connect(**OWNER, dbname="postgres", autocommit=True) as server:
         server.execute(f"create database {name} template app_template")
-        for key, value in {
-            "PGHOST": SERVER["host"],
-            "PGPORT": SERVER["port"],
-            "PGDATABASE": name,
-            "PGUSER": "quiescent_reader",
-            "PGPASSWORD": READER_PASSWORD,
-            "QUIESCENT_RAW": str(tmp_path / "raw"),
-        }.items():
+        for key, value in pipeline_login(name).items():
             monkeypatch.setenv(key, value)
+        monkeypatch.setenv("QUIESCENT_RAW", str(tmp_path / "raw"))
         monkeypatch.delenv("CI", raising=False)
         with psycopg.connect(**OWNER, dbname=name, autocommit=True) as db:
             yield db

@@ -20,6 +20,16 @@ READER_PASSWORD = "reader-password-for-tests"
 SECRET = "SECRET"
 
 
+def pipeline_login(database):
+    return {
+        "PGHOST": SERVER["host"],
+        "PGPORT": SERVER["port"],
+        "PGDATABASE": database,
+        "PGUSER": "quiescent_reader",
+        "PGPASSWORD": READER_PASSWORD,
+    }
+
+
 def create_app_database(name):
     """The app's tables, our analytics schema, and a password for the pipeline."""
     with psycopg.connect(**OWNER, dbname="postgres", autocommit=True) as server:
