@@ -32,6 +32,24 @@ make test
 
 If you see `Cannot connect to the Docker daemon`, start Docker.
 
+## Follow the data to the dashboard
+
+With all three data repos next to each other, made-up readers can travel the whole way on your laptop. You need
+no password.
+
+```bash
+make demo
+cd ../quiescent-dbt && make build QUIESCENT_RAW=data/sample
+cd ../quiescent-dashboard && QUIESCENT_METRICS=../quiescent-dbt/data/metrics.json make dashboard
+```
+
+1. `make demo` fills the app's own tables with about 500 made-up readers and runs the real extract, as on three
+   nights. On the third night some readers delete an article. Compare the row counts: the files keep it.
+2. `make build` turns those files into weekly totals.
+3. `make dashboard` opens the page. It says "Sample data, not real figures".
+
+Change something in one of the repos and run the three lines again to see where it shows.
+
 ## Four words you will meet
 
 - **Extract**: copying data out of the app's database.

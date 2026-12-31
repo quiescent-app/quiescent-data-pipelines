@@ -15,7 +15,10 @@ Article text, highlights, notes, names and emails are never copied.
 1. `make setup`
 2. `make test` runs everything against a throwaway Postgres. It needs Docker, and the
    [app repo](https://github.com/quiescent-app/quiescent) checked out next to this one as `../quiescent`.
-3. To copy real rows from the dev database, `cp .env.example .env`, fill it in, and run `make extract`.
+3. `make demo` fills the app's tables with made-up readers and sends them through the real extract. It writes
+   to [quiescent-dbt](https://github.com/quiescent-app/quiescent-dbt), checked out as `../quiescent-dbt`, and
+   prints the commands that take them on to the dashboard.
+4. To copy real rows from the dev database, `cp .env.example .env`, fill it in, and run `make extract`.
    The files land in `data/raw/`.
 
 **Never point `QUIESCENT_RAW` at the production bucket from a laptop.** The files keep rows that are
@@ -113,7 +116,8 @@ Once per environment, in this order.
 3. `make test`
 4. Run the SQL file again on each environment, then merge. Nothing new is copied before the merge.
 5. For a table, start the first job by hand with **force** ticked, because it has no previous file yet.
-6. Pick it up in quiescent-dbt.
+6. Pick it up in quiescent-dbt. To try both changes together before you merge anything, fill the new column in
+   [`tests/demo.py`](tests/demo.py) and run `make demo`.
 
 ## When a run fails
 
