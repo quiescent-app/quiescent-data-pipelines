@@ -1,11 +1,14 @@
 # quiescent-data-pipelines
 
-Copies usage data from Quiescent's production database (Neon Postgres) to a private S3 bucket once a day.
+Copies usage data from Quiescent's production database (Neon Postgres) to a private S3 bucket.
 [quiescent-dbt](https://github.com/quiescent-app/quiescent-dbt) turns it into weekly totals, and
 [quiescent-dashboard](https://github.com/quiescent-app/quiescent-dashboard) shows them.
 
 Article text, highlights, notes, names and emails are never copied.
 [Why](docs/adr/0001-readers-text-never-leaves-production.md).
+
+**New here?** Start with [getting started](docs/getting-started.md), or see
+[how the three data repos fit together](https://github.com/quiescent-app/quiescent-dbt/blob/main/docs/how-the-repos-fit-together.md).
 
 ## Run it locally
 
@@ -34,13 +37,16 @@ missing from the database, so dev rows would stay in the production figures for 
 
 ## Daily job
 
-[`daily.yml`](.github/workflows/daily.yml) runs at 02:17 UTC: this extract, then `dbt build` from
-quiescent-dbt, which publishes the totals. A failure posts to Slack.
+[`daily.yml`](.github/workflows/daily.yml) runs this extract, then `dbt build` from quiescent-dbt, which
+publishes the totals. A failure posts to Slack.
+
+It starts only by hand for now. Switching the nightly schedule on is the last step of the
+[production setup](#production-setup).
 
 Two things to know:
 
 - **The log is public.** It shows table names and never row counts. Keep it that way.
-- **GitHub turns the schedule off after 60 days without a commit here.** No alert can fire for a job that
+- **GitHub turns a schedule off after 60 days without a commit here.** No alert can fire for a job that
   never starts, so the dashboard shows the age of its data. To turn it back on: Actions, daily, Enable.
 
 ## When someone asks for deletion
@@ -48,10 +54,12 @@ Two things to know:
 The privacy page promises that everything is gone within 30 days of their email. The first run after their
 account is deleted in Neon drops their rows, and S3 removes the old versions of the files about two weeks
 later. So delete the account within two weeks of the email, and do not leave a broken job longer than that.
+Until the nightly schedule is on, start that run by hand on the day you delete the account.
 
 ## Production setup
 
 Once per environment, in this order.
+[Who can do which step](docs/getting-started.md#first-team-project-production-setup).
 
 1. **Database.** As the database owner, run `sql/analytics_schema.sql`, then the two statements in its
    header: one sets the login's password, one lists the team's accounts.
@@ -79,6 +87,24 @@ Once per environment, in this order.
    where created_at < date_trunc('week', now(), 'UTC')
      and id not in (select user_id from analytics.internal_users);
    ```
+
+5. **Nightly schedule.** Once a run by hand has passed, open a pull request that puts the schedule into
+   `daily.yml`, so that it reads as below. Before that, the job would fail every night, and so would its Slack
+   alert.
+
+   ```yaml
+   on:
+     schedule:
+       - cron: "17 2 * * *" # GitHub delays or drops jobs at the start of an hour
+     workflow_dispatch:
+       inputs:
+         force:
+           description: Accept many closed accounts or a new table (README, "When a run fails")
+           type: boolean
+   ```
+
+   In the same pull request, delete the comment above `on:` and the two sentences under
+   [Daily job](#daily-job) that say it starts by hand.
 
 ## Add a table or a column
 
